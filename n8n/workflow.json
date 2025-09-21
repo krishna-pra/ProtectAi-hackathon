@@ -1,0 +1,113 @@
+{
+  "name": "ProtectAI - Backend-Orchestrated Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "upload",
+        "options": {}
+      },
+      "id": "1",
+      "name": "File Upload (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 260],
+      "webhookMethods": { "POST": true }
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/analyze-image/",
+        "method": "POST",
+        "jsonParameters": false,
+        "options": {},
+        "sendBinaryData": true,
+        "binaryPropertyName": "file",
+        "responseFormat": "json"
+      },
+      "id": "2",
+      "name": "Call Backend /analyze-image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [520, 260]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/user-verify",
+        "method": "POST",
+        "jsonParameters": true,
+        "bodyParametersJson": "{ \"image_name\": \"={{ $json[\"image_name\"] }}\", \"misuse_score\": \"={{ $json[\"misuse_score\"] }}\" }"
+      },
+      "id": "3",
+      "name": "User Verification (Call Backend)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [840, 120]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/auto-takedown",
+        "method": "POST",
+        "jsonParameters": true,
+        "bodyParametersJson": "{ \"image_name\": \"={{ $json[\"image_name\"] }}\", \"action\": \"remove\" }"
+      },
+      "id": "4",
+      "name": "Auto Takedown (Call Backend)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [840, 400]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Continuous monitoring placeholder - you can schedule or call this node periodically\nreturn [{ json: { monitoring: 'placeholder', payload: $json } }];"
+      },
+      "id": "5",
+      "name": "Continuous Monitoring (placeholder)",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1160, 260]
+    },
+    {
+      "parameters": {
+        "channel": "alerts",
+        "text": "🚨 ProtectAI Alert 🚨\n\nImage: {{$json.image_name}}\nMisuse score: {{$json.misuse_score}}\nFingerprint: {{$json.fingerprint}}\nSummary: {{$json.summary}}"
+      },
+      "id": "6",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [1480, 260],
+      "credentials": { "slackApi": "Slack Account" }
+    },
+    {
+      "parameters": {
+        "channel": "evidence",
+        "text": "📝 ProtectAI Evidence Log\n\n{{$json}}"
+      },
+      "id": "7",
+      "name": "Evidence & Logging (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [1760, 260],
+      "credentials": { "slackApi": "Slack Account" }
+    }
+  ],
+  "connections": {
+    "File Upload (Webhook)": {
+      "main": [
+        [
+          { "node": "Call Backend /analyze-image", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Call Backend /analyze-image": {
+      "main": [
+        [
+          { "node": "Send Slack Alert", "type": "main", "index": 0 },
+          { "node": "User Verification (Call Backend)", "type": "main", "index": 0 },
+          { "node": "Auto Takedown (Call Backend)", "type": "main", "index": 0 },
+          { "node": "Continuous Monitoring (placeholder)", "type": "main", "index": 0 },
+          { "node": "Evidence & Logging (Slack)", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  }
+}
